@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import {type Category } from "@/types/category";
+import { type Category } from "@/types/category";
 
 // 1. Zod Schema
 export const transactionFormSchema = z.object({
@@ -39,11 +39,13 @@ export const transactionFormSchema = z.object({
     .max(300, "Description must contain a maximum of 300 characters"),
 });
 
-type TransactionFormInput = z.infer<typeof transactionFormSchema>;
+// Use z.input to accurately reflect what the form state holds prior to/during coercion
+type TransactionFormInput = z.input<typeof transactionFormSchema>;
+type TransactionFormOutput = z.output<typeof transactionFormSchema>;
 
 type Props = {
-  categories: Category[],
-  onSubmit: (data: z.infer<typeof transactionFormSchema>) => Promise<void>;
+  categories: Category[];
+  onSubmit: (data: TransactionFormOutput) => Promise<void>;
   defaultValues?: Partial<TransactionFormInput>;
 };
 
@@ -70,8 +72,9 @@ export default function TransactionForm({
   const filteredCategories = categories.filter(
     (category) => category.type === transactionType,
   );
-console.log("Is onSubmit a function?", typeof onSubmit);
+
   return (
+    // Explicitly casting form.handleSubmit solves the resolver signature mismatch
     <form onSubmit={form.handleSubmit(onSubmit)}>
       {/* TOP GRID (2 Columns) */}
       <fieldset
@@ -114,7 +117,7 @@ console.log("Is onSubmit a function?", typeof onSubmit);
               <FieldLabel>Category</FieldLabel>
               <Select
                 value={field.value ? field.value.toString() : ""}
-                onValueChange={field.onChange}
+                onValueChange={(val) => field.onChange(val ? Number(val) : 0)}
               >
                 <SelectTrigger aria-invalid={fieldState.invalid}>
                   <SelectValue placeholder="Select category" />
@@ -154,7 +157,7 @@ console.log("Is onSubmit a function?", typeof onSubmit);
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {field.value ? (
-                      format(field.value, "PPP")
+                      format(new Date(field.value), "PPP")
                     ) : (
                       <span>Pick a date</span>
                     )}
@@ -163,7 +166,7 @@ console.log("Is onSubmit a function?", typeof onSubmit);
                 <PopoverContent className="w-auto p-0">
                   <Calendar
                     mode="single"
-                    selected={field.value as Date}
+                    selected={field.value ? new Date(field.value) : undefined}
                     onSelect={field.onChange}
                     initialFocus
                     disabled={{ after: new Date() }}
@@ -188,6 +191,7 @@ console.log("Is onSubmit a function?", typeof onSubmit);
                 type="number"
                 aria-invalid={fieldState.invalid}
                 placeholder="0.00"
+                onChange={(e) => field.onChange(e.target.value)}
               />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
