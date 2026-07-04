@@ -39,7 +39,8 @@ export const transactionFormSchema = z.object({
     .max(300, "Description must contain a maximum of 300 characters"),
 });
 
-// Use z.input to accurately reflect what the form state holds prior to/during coercion
+// Input = what the form state holds before/during coercion (coerced fields are `unknown`)
+// Output = what Zod produces after validation (proper number/Date)
 type TransactionFormInput = z.input<typeof transactionFormSchema>;
 type TransactionFormOutput = z.output<typeof transactionFormSchema>;
 
@@ -55,7 +56,9 @@ export default function TransactionForm({
   defaultValues,
 }: Props) {
   // 2. Form Initialization
-  const form = useForm<TransactionFormInput>({
+  // Three generics: <Input, Context, Output> — this makes handleSubmit
+  // pass the *output* type to onSubmit, so no casting is needed.
+  const form = useForm<TransactionFormInput, unknown, TransactionFormOutput>({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       amount: 0,
@@ -74,7 +77,6 @@ export default function TransactionForm({
   );
 
   return (
-    // Explicitly casting form.handleSubmit solves the resolver signature mismatch
     <form onSubmit={form.handleSubmit(onSubmit)}>
       {/* TOP GRID (2 Columns) */}
       <fieldset
@@ -112,70 +114,83 @@ export default function TransactionForm({
         <Controller
           name="categoryId"
           control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel>Category</FieldLabel>
-              <Select
-                value={field.value ? field.value.toString() : ""}
-                onValueChange={(val) => field.onChange(val ? Number(val) : 0)}
-              >
-                <SelectTrigger aria-invalid={fieldState.invalid}>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredCategories.map((category) => (
-                    <SelectItem
-                      key={category.id}
-                      value={category.id.toString()}
-                    >
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          render={({ field, fieldState }) => {
+            // Input type is `unknown` for coerced fields; we know the form
+            // state actually holds a number here.
+            const categoryValue = field.value as number;
+            return (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>Category</FieldLabel>
+                <Select
+                  value={categoryValue ? categoryValue.toString() : ""}
+                  onValueChange={(val) => field.onChange(val ? Number(val) : 0)}
+                >
+                  <SelectTrigger aria-invalid={fieldState.invalid}>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredCategories.map((category) => (
+                      <SelectItem
+                        key={category.id}
+                        value={category.id.toString()}
+                      >
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            );
+          }}
         />
 
         {/* DATE PICKER */}
         <Controller
           name="transactionDate"
           control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel>Transaction Date</FieldLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !field.value && "text-muted-foreground",
-                    )}
-                    aria-invalid={fieldState.invalid}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {field.value ? (
-                      format(new Date(field.value), "PPP")
-                    ) : (
-                      <span>Pick a date</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={field.value ? new Date(field.value) : undefined}
-                    onSelect={field.onChange}
-                    initialFocus
-                    disabled={{ after: new Date() }}
-                  />
-                </PopoverContent>
-              </Popover>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          render={({ field, fieldState }) => {
+            // Form state holds a real Date (from defaultValues / Calendar onSelect)
+            const dateValue = field.value as Date | undefined;
+            return (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>Transaction Date</FieldLabel>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !dateValue && "text-muted-foreground",
+                      )}
+                      aria-invalid={fieldState.invalid}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateValue ? (
+                        format(dateValue, "PPP")
+                      ) : (
+                        <span>Pick a date</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateValue}
+                      onSelect={field.onChange}
+                      
+                      disabled={{ after: new Date() }}
+                    />
+                  </PopoverContent>
+                </Popover>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            );
+          }}
         />
 
         {/* AMOUNT */}
@@ -187,6 +202,7 @@ export default function TransactionForm({
               <FieldLabel htmlFor={field.name}>Amount</FieldLabel>
               <Input
                 {...field}
+                value={field.value as number | string}
                 id={field.name}
                 type="number"
                 aria-invalid={fieldState.invalid}
