@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
+import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { ChartColumnBigIcon } from "lucide-react";
+import {
+  ClerkProvider,
+  Show,
+  SignInButton,
+  SignUpButton,
+} from "@clerk/nextjs";
+import { Button } from "@/components/ui/button";
+import Userdropdown from "./userdropdown"
+import { Toast } from "radix-ui";
+import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const poppins = Poppins({
+  weight: ["100", "400", "500", "600", "700"],
+  variable: "--font-poppins",
   subsets: ["latin"],
 });
 
@@ -22,12 +31,41 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
-    </html>
+    <ClerkProvider>
+      <html
+        lang="en"
+        className={cn("h-full", "antialiased", poppins.variable, "font-sans")}
+      >
+        <body className="min-h-full flex flex-col">
+          <nav className="bg-primary p-4 text-white h-20 flex items-center justify-between">
+            <Link
+              href="/"
+              className="font-bold text-2xl flex gap-1 items-center"
+            >
+              <ChartColumnBigIcon className="text-lime-500" />
+              <h1>NextCash</h1>
+            </Link>
+            <div className="flex items-center justify-between gap-7">
+              <Show when="signed-out">
+                <Button asChild variant={"link"} className="text-white">
+                  <SignInButton />
+                </Button>
+
+                <Button asChild variant={"link"} className="text-white">
+                  <SignUpButton />
+                </Button>
+              </Show>
+              <Show when="signed-in">
+                <Userdropdown/>
+              </Show>
+            </div>
+          </nav>
+          {children}
+          <Toaster/>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
